@@ -37,9 +37,8 @@
 
 // The following is for the Waveshare 2.7" colour ePaper display
 // include <epd?in?.h>  where ?.?? is screen size in inches
-#include   <epd2in7.h>                  // Screen specific library
-//#include <epd2in13.h>
 
+#include   <epd2in7.h>                  // Screen specific library
 Epd ePaper;                             // Create an instance ePaper
 
 #include <TFT_eSPI.h>                   // Graphics library and Sprite class
@@ -69,7 +68,7 @@ void setup() {
   Serial.begin(250000); // Used for messages
 
   // Initialise the ePaper library
-  if (ePaper.Init(INIT_LUT) != 0) {
+  if (ePaper.Init() != 0) {
     Serial.print("ePaper init failed");
     while (1) yield(); // Wait here until re-boot
   }
@@ -106,7 +105,7 @@ void loop() {
 
   frame.fillSprite(PAPER);
 
-  // Draw 8-bit grey-scale bitmap using Floyd-Steinberg dithering at x,y
+  // Draw 8 bit grey-scale bitmap using Floyd-Steinberg dithering at x,y
   //           /File name      x  y
   //drawFSBmp("/TestCard.bmp", 0, 0); // 176 x 264 pixels
 
@@ -118,7 +117,7 @@ void loop() {
 
   frame.fillSprite(PAPER);  // Fill frame with white
 
-  // Draw circle in frame buffer (x, y, r, color) in centre of screen
+  // Draw circle in frame buffer (x, y, r, color) in center of screen
   frame.drawCircle(frame.width()/2, frame.height()/2, frame.width()/6, INK);
 
   // Draw diagonal lines
@@ -141,7 +140,7 @@ void loop() {
 
   // Wake up ePaper display so we can talk to it
   Serial.println("Waking up!");
-  ePaper.Init(INIT_LUT);
+  ePaper.Init();
 
 } // end of loop()
 

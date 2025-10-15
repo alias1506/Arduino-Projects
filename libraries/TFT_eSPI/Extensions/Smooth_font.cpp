@@ -48,7 +48,7 @@ void TFT_eSPI::loadFont(String fontName, bool flash)
       6. Descent in pixels from baseline to bottom of "p"
 
     Next are gCount sets of values for each glyph, each set comprises 7 int32t parameters (28 bytes):
-      1. Glyph Unicode stored as a 32-bit value
+      1. Glyph Unicode stored as a 32 bit value
       2. Height of bitmap bounding box
       3. Width of bitmap bounding box
       4. gxAdvance for cursor (setWidth in Processing)
@@ -57,8 +57,8 @@ void TFT_eSPI::loadFont(String fontName, bool flash)
       7. padding value, typically 0
 
     The bitmaps start next at 24 + (28 * gCount) bytes from the start of the file.
-    Each pixel is 1 byte, an 8-bit Alpha value which represents the transparency from
-    0xFF foreground colour, 0x00 background. The library uses a linear interpolation
+    Each pixel is 1 byte, an 8 bit Alpha value which represents the transparency from
+    0xFF foreground colour, 0x00 background. The sketch uses a linear interpolation
     between the foreground and background RGB component colours. e.g.
         pixelRed = ((fgRed * alpha) + (bgRed * (255 - alpha))/255
     To gain a performance advantage fixed point arithmetic is used with rounding and
@@ -86,7 +86,7 @@ void TFT_eSPI::loadFont(String fontName, bool flash)
     // | gHeight ....@@@@@..@@  +  +    <-- baseline
     // |   |     ...........@@     |
     // |   |     ...........@@     |   gdY is the offset to the top edge of the bitmap
-    // |   |     .@@.......@@. descent plot top edge of bitmap at (cursorY + ascent - gdY)
+    // |   |     .@@.......@@. descent plot top edge of bitmap at (cursorY + yAdvance - gdY)
     // |   +     x..@@@@@@@..x     |   x marks the corner pixels of the bitmap
     // |                           |
     // +---------------------------+   yAdvance is y delta for the next line, font size or (ascent + descent)
@@ -158,7 +158,7 @@ void TFT_eSPI::loadMetrics(void)
 #if defined (ESP32) && defined (CONFIG_SPIRAM_SUPPORT)
   if ( psramFound() )
   {
-    gUnicode  = (uint16_t*)ps_malloc( gFont.gCount * 2); // Unicode 16-bit Basic Multilingual Plane (0-FFFF)
+    gUnicode  = (uint16_t*)ps_malloc( gFont.gCount * 2); // Unicode 16 bit Basic Multilingual Plane (0-FFFF)
     gHeight   =  (uint8_t*)ps_malloc( gFont.gCount );    // Height of glyph
     gWidth    =  (uint8_t*)ps_malloc( gFont.gCount );    // Width of glyph
     gxAdvance =  (uint8_t*)ps_malloc( gFont.gCount );    // xAdvance - to move x cursor
@@ -169,7 +169,7 @@ void TFT_eSPI::loadMetrics(void)
   else
 #endif
   {
-    gUnicode  = (uint16_t*)malloc( gFont.gCount * 2); // Unicode 16-bit Basic Multilingual Plane (0-FFFF)
+    gUnicode  = (uint16_t*)malloc( gFont.gCount * 2); // Unicode 16 bit Basic Multilingual Plane (0-FFFF)
     gHeight   =  (uint8_t*)malloc( gFont.gCount );    // Height of glyph
     gWidth    =  (uint8_t*)malloc( gFont.gCount );    // Width of glyph
     gxAdvance =  (uint8_t*)malloc( gFont.gCount );    // xAdvance - to move x cursor
@@ -206,7 +206,7 @@ void TFT_eSPI::loadMetrics(void)
 
     // Different glyph sets have different ascent values not always based on "d", so we could get
     // the maximum glyph ascent by checking all characters. BUT this method can generate bad values
-    // for non-existent glyphs, so we will reply on processing for the value and disable this code for now...
+    // for non-existant glyphs, so we will reply on processing for the value and disable this code for now...
     /*
     if (gdY[gNum] > gFont.maxAscent)
     {
@@ -308,7 +308,7 @@ void TFT_eSPI::unloadFont( void )
 
 /***************************************************************************************
 ** Function name:           readInt32
-** Description:             Get a 32-bit integer from the font file
+** Description:             Get a 32 bit integer from the font file
 *************************************************************************************x*/
 uint32_t TFT_eSPI::readInt32(void)
 {
@@ -316,18 +316,18 @@ uint32_t TFT_eSPI::readInt32(void)
 
 #ifdef FONT_FS_AVAILABLE
   if (fs_font) {
-    val  = (uint32_t)fontFile.read() << 24;
-    val |= (uint32_t)fontFile.read() << 16;
-    val |= (uint32_t)fontFile.read() << 8;
-    val |= (uint32_t)fontFile.read();
+    val |= fontFile.read() << 24;
+    val |= fontFile.read() << 16;
+    val |= fontFile.read() << 8;
+    val |= fontFile.read();
   }
   else
 #endif
   {
-    val  = (uint32_t)pgm_read_byte(fontPtr++) << 24;
-    val |= (uint32_t)pgm_read_byte(fontPtr++) << 16;
-    val |= (uint32_t)pgm_read_byte(fontPtr++) << 8;
-    val |= (uint32_t)pgm_read_byte(fontPtr++);
+    val |= pgm_read_byte(fontPtr++) << 24;
+    val |= pgm_read_byte(fontPtr++) << 16;
+    val |= pgm_read_byte(fontPtr++) << 8;
+    val |= pgm_read_byte(fontPtr++);
   }
 
   return val;
@@ -359,32 +359,17 @@ bool TFT_eSPI::getUnicodeIndex(uint16_t unicode, uint16_t *index)
 // Expects file to be open
 void TFT_eSPI::drawGlyph(uint16_t code)
 {
-  uint16_t fg = textcolor;
-  uint16_t bg = textbgcolor;
-
-  // Check if cursor has moved
-  if (last_cursor_x != cursor_x)
-  {
-    bg_cursor_x = cursor_x;
-    last_cursor_x = cursor_x;
-  }
-
   if (code < 0x21)
   {
     if (code == 0x20) {
-      if (_fillbg) fillRect(bg_cursor_x, cursor_y, (cursor_x + gFont.spaceWidth) - bg_cursor_x, gFont.yAdvance, bg);
       cursor_x += gFont.spaceWidth;
-      bg_cursor_x = cursor_x;
-      last_cursor_x = cursor_x;
       return;
     }
 
     if (code == '\n') {
       cursor_x = 0;
-      bg_cursor_x = 0;
-      last_cursor_x = 0;
       cursor_y += gFont.yAdvance;
-      if (textwrapY && (cursor_y >= height())) cursor_y = 0;
+      if (cursor_y >= _height) cursor_y = 0;
       return;
     }
   }
@@ -392,16 +377,18 @@ void TFT_eSPI::drawGlyph(uint16_t code)
   uint16_t gNum = 0;
   bool found = getUnicodeIndex(code, &gNum);
   
+  uint16_t fg = textcolor;
+  uint16_t bg = textbgcolor;
+
   if (found)
   {
 
-    if (textwrapX && (cursor_x + gWidth[gNum] + gdX[gNum] > width()))
+    if (textwrapX && (cursor_x + gWidth[gNum] + gdX[gNum] > _width))
     {
       cursor_y += gFont.yAdvance;
       cursor_x = 0;
-      bg_cursor_x = 0;
     }
-    if (textwrapY && ((cursor_y + gFont.yAdvance) >= height())) cursor_y = 0;
+    if (textwrapY && ((cursor_y + gFont.yAdvance) >= _height)) cursor_y = 0;
     if (cursor_x == 0) cursor_x -= gdX[gNum];
 
     uint8_t* pbuffer = nullptr;
@@ -410,55 +397,21 @@ void TFT_eSPI::drawGlyph(uint16_t code)
 #ifdef FONT_FS_AVAILABLE
     if (fs_font)
     {
-      fontFile.seek(gBitmap[gNum], fs::SeekSet);
+      fontFile.seek(gBitmap[gNum], fs::SeekSet); // This is taking >30ms for a significant position shift
       pbuffer =  (uint8_t*)malloc(gWidth[gNum]);
     }
 #endif
 
+    int16_t  xs = 0;
+    uint32_t dl = 0;
+    uint8_t pixel;
+
     int16_t cy = cursor_y + gFont.maxAscent - gdY[gNum];
     int16_t cx = cursor_x + gdX[gNum];
 
-    //  if (cx > width() && bg_cursor_x > width()) return;
-    //  if (cursor_y > height()) return;
-
-    int16_t  fxs = cx;
-    uint32_t fl = 0;
-    int16_t  bxs = cx;
-    uint32_t bl = 0;
-    int16_t  bx = 0;
-    uint8_t pixel;
-
     startWrite(); // Avoid slow ESP32 transaction overhead for every pixel
 
-    int16_t fillwidth  = 0;
-    int16_t fillheight = 0;
-
-    // Fill area above glyph
-    if (_fillbg) {
-      fillwidth  = (cursor_x + gxAdvance[gNum]) - bg_cursor_x;
-      if (fillwidth > 0) {
-        fillheight = gFont.maxAscent - gdY[gNum];
-        // Could be negative
-        if (fillheight > 0) {
-          fillRect(bg_cursor_x, cursor_y, fillwidth, fillheight, textbgcolor);
-        }
-      }
-      else {
-        // Could be negative
-        fillwidth = 0;
-      }
-
-      // Fill any area to left of glyph                              
-      if (bg_cursor_x < cx) fillRect(bg_cursor_x, cy, cx - bg_cursor_x, gHeight[gNum], textbgcolor);
-      // Set x position in glyph area where background starts
-      if (bg_cursor_x > cx) bx = bg_cursor_x - cx;
-      // Fill any area to right of glyph
-      if (cx + gWidth[gNum] < cursor_x + gxAdvance[gNum]) {
-        fillRect(cx + gWidth[gNum], cy, (cursor_x + gxAdvance[gNum]) - (cx + gWidth[gNum]), gHeight[gNum], textbgcolor);
-      }
-    }
-
-    for (int32_t y = 0; y < gHeight[gNum]; y++)
+    for (int y = 0; y < gHeight[gNum]; y++)
     {
 #ifdef FONT_FS_AVAILABLE
       if (fs_font) {
@@ -476,8 +429,7 @@ void TFT_eSPI::drawGlyph(uint16_t code)
         }
       }
 #endif
-
-      for (int32_t x = 0; x < gWidth[gNum]; x++)
+      for (int x = 0; x < gWidth[gNum]; x++)
       {
 #ifdef FONT_FS_AVAILABLE
         if (fs_font) pixel = pbuffer[x];
@@ -487,44 +439,28 @@ void TFT_eSPI::drawGlyph(uint16_t code)
 
         if (pixel)
         {
-          if (bl) { drawFastHLine( bxs, y + cy, bl, bg); bl = 0; }
           if (pixel != 0xFF)
           {
-            if (fl) {
-              if (fl==1) drawPixel(fxs, y + cy, fg);
-              else drawFastHLine( fxs, y + cy, fl, fg);
-              fl = 0;
+            if (dl) {
+              if (dl==1) drawPixel(xs, y + cy, fg);
+              else drawFastHLine( xs, y + cy, dl, fg);
+              dl = 0;
             }
             if (getColor) bg = getColor(x + cx, y + cy);
             drawPixel(x + cx, y + cy, alphaBlend(pixel, fg, bg));
           }
           else
           {
-            if (fl==0) fxs = x + cx;
-            fl++;
+            if (dl==0) xs = x + cx;
+            dl++;
           }
         }
         else
         {
-          if (fl) { drawFastHLine( fxs, y + cy, fl, fg); fl = 0; }
-          if (_fillbg) {
-            if (x >= bx) {
-              if (bl==0) bxs = x + cx;
-              bl++;
-            }
-          }
+          if (dl) { drawFastHLine( xs, y + cy, dl, fg); dl = 0; }
         }
       }
-      if (fl) { drawFastHLine( fxs, y + cy, fl, fg); fl = 0; }
-      if (bl) { drawFastHLine( bxs, y + cy, bl, bg); bl = 0; }
-    }
-
-    // Fill area below glyph
-    if (fillwidth > 0) {
-      fillheight = (cursor_y + gFont.yAdvance) - (cy + gHeight[gNum]);
-      if (fillheight > 0) {
-        fillRect(bg_cursor_x, cy + gHeight[gNum], fillwidth, fillheight, textbgcolor);
-      }
+      if (dl) { drawFastHLine( xs, y + cy, dl, fg); dl = 0; }
     }
 
     if (pbuffer) free(pbuffer);
@@ -533,12 +469,10 @@ void TFT_eSPI::drawGlyph(uint16_t code)
   }
   else
   {
-    // Point code not in font so draw a rectangle and move on cursor
+    // Not a Unicode in font so draw a rectangle and move on cursor
     drawRect(cursor_x, cursor_y + gFont.maxAscent - gFont.ascent, gFont.spaceWidth, gFont.ascent, fg);
     cursor_x += gFont.spaceWidth + 1;
   }
-  bg_cursor_x = cursor_x;
-  last_cursor_x = cursor_x;
 }
 
 /***************************************************************************************
@@ -574,9 +508,12 @@ void TFT_eSPI::showFont(uint32_t td)
     setCursor(cursorX, cursorY);
     drawGlyph(gUnicode[i]);
     cursorX += gxAdvance[i];
+    //cursorX +=  printToSprite( cursorX, cursorY, i );
     yield();
   }
 
   delay(timeDelay);
   fillScreen(textbgcolor);
+  //fontFile.close();
+
 }

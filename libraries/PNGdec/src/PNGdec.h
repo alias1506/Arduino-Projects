@@ -49,8 +49,13 @@
 /* Defines and variables */
 #define PNG_FILE_BUF_SIZE 2048
 // Number of bytes to reserve for current and previous lines
-// Defaults to 480 32-bit pixels max width
-#define PNG_MAX_BUFFERED_PIXELS ((480*4 + 1)*2)
+// Defaults to 320 32-bit pixels max width
+// but can be overidden with a macro defined at compile time
+#ifndef PNG_MAX_BUFFERED_PIXELS
+#define PNG_MAX_BUFFERED_PIXELS ((320*4 + 1)*2)
+#endif
+
+#ifndef __PNGENC__
 // PNG filter type
 enum {
     PNG_FILTER_NONE=0,
@@ -75,16 +80,6 @@ enum {
     PNG_PIXEL_GRAY_ALPHA=4,
     PNG_PIXEL_TRUECOLOR_ALPHA=6
 };
-// RGB565 endianness
-enum {
-    PNG_RGB565_LITTLE_ENDIAN = 0,
-    PNG_RGB565_BIG_ENDIAN
-};
-
-enum {
-    PNG_MEM_RAM=0,
-    PNG_MEM_FLASH
-};
 
 // Error codes returned by getLastError()
 enum {
@@ -95,7 +90,29 @@ enum {
     PNG_NO_BUFFER,
     PNG_UNSUPPORTED_FEATURE,
     PNG_INVALID_FILE,
-    PNG_TOO_BIG
+    PNG_TOO_BIG,
+    PNG_QUIT_EARLY
+};
+
+typedef struct png_file_tag
+{
+  int32_t iPos; // current file position
+  int32_t iSize; // file size
+  uint8_t *pData; // memory file pointer
+  void * fHandle; // class pointer to File/SdFat or whatever you want
+} PNGFILE;
+
+#endif // !__PNGENC__
+
+// RGB565 endianness
+enum {
+    PNG_RGB565_LITTLE_ENDIAN = 0,
+    PNG_RGB565_BIG_ENDIAN
+};
+
+enum {
+    PNG_MEM_RAM=0,
+    PNG_MEM_FLASH
 };
 
 typedef struct png_draw_tag
@@ -112,19 +129,11 @@ typedef struct png_draw_tag
     uint8_t *pPixels;
 } PNGDRAW;
 
-typedef struct png_file_tag
-{
-  int32_t iPos; // current file position
-  int32_t iSize; // file size
-  uint8_t *pData; // memory file pointer
-  void * fHandle; // class pointer to File/SdFat or whatever you want
-} PNGFILE;
-
 // Callback function prototypes
 typedef int32_t (PNG_READ_CALLBACK)(PNGFILE *pFile, uint8_t *pBuf, int32_t iLen);
 typedef int32_t (PNG_SEEK_CALLBACK)(PNGFILE *pFile, int32_t iPosition);
 typedef void * (PNG_OPEN_CALLBACK)(const char *szFilename, int32_t *pFileSize);
-typedef void (PNG_DRAW_CALLBACK)(PNGDRAW *);
+typedef int (PNG_DRAW_CALLBACK)(PNGDRAW *);
 typedef void (PNG_CLOSE_CALLBACK)(void *pHandle);
 
 //
@@ -147,9 +156,9 @@ typedef struct png_image_tag
     PNG_DRAW_CALLBACK *pfnDraw;
     PNG_CLOSE_CALLBACK *pfnClose;
     PNGFILE PNGFile;
-    uint8_t ucZLIB[32768 + sizeof(inflate_state)]; // put this here to avoid needing malloc/free
+    uint8_t ucZLIB[32768 + sizeof(struct inflate_state)]; // put this here to avoid needing malloc/free
     uint8_t ucPalette[1024];
-    uint8_t ucPixels[PNG_MAX_BUFFERED_PIXELS * 2];
+    uint8_t ucPixels[PNG_MAX_BUFFERED_PIXELS];
     uint8_t ucFileBuf[PNG_FILE_BUF_SIZE]; // holds temp file data
 } PNGIMAGE;
 
@@ -186,8 +195,8 @@ class PNG
 };
 #else
 #define PNG_STATIC
-int PNG_openRAM(PNGIMAGE *pPNG, uint8_t *pData, int iDataSize);
-int PNG_openFile(PNGIMAGE *pPNG, const char *szFilename);
+int PNG_openRAM(PNGIMAGE *pPNG, uint8_t *pData, int iDataSize, PNG_DRAW_CALLBACK *pfnDraw);
+int PNG_openFile(PNGIMAGE *pPNG, const char *szFilename, PNG_DRAW_CALLBACK *pfnDraw);
 int PNG_getWidth(PNGIMAGE *pPNG);
 int PNG_getHeight(PNGIMAGE *pPNG);
 int PNG_decode(PNGIMAGE *pPNG, void *pUser, int iOptions);
